@@ -1,6 +1,6 @@
-# All changes since the book (2.59–2.94)
+# All changes since the book (2.59–2.98)
 
-This chapter lists every change from 2.59 to **2.94** (November 2026), based on `changelog.md`, grouped by topic. The version column shows the release where a change first shipped; *next* marks changes that are in the source but not yet released. For worked examples of the main features, see [New features by example](whats_new.ipynb).
+This chapter lists every change from 2.59 to **2.98** (November 2026), based on `changelog.md`, grouped by topic. The version column shows the release where a change first shipped; *next* marks changes that are in the source but not yet released. For worked examples of the main features, see [New features by example](whats_new.ipynb).
 
 (changes-ng)=
 ## Next-generation (`_ng`) solvers
@@ -40,9 +40,10 @@ From 2.89 a model can use the `_ng` solvers as its default: create or load it wi
 | 2.93 | The Newton solvers keep the symbolic derivatives on the model (`model.diff_expressions`) and reuse them when the equations and options are the same |
 | 2.94 | `newtonstack_ng` no longer runs the search for feedback variables, which it does not use (first stacked solve of MAKRO, 30 years: 185 → 57 s) |
 | 2.94 | `newtonstack_ng` and `newtonstack_fbmin_ng` fill the stacked Jacobian from a fill plan: the sparsity pattern is made once and a rebuild only places the new values; `stackfill='melt'` gives the former fill |
-| *next* | `factorizer=` takes options for `'normal'` and `'pardiso'`: `iparm` (PARDISO settings; `{1: 13}` is the faster factorization of oneMKL 2026, dropped with a note on an older MKL), `krylov=True` (GMRES preconditioned by the factorization) and `refine_tol` (accuracy of the linear solve, default 1e-11). Give them as a dict, `factorizer={'method': 'normal', 'iparm': {1: 13}, 'refine_tol': 1e-6}`, or as `modelfactorize.normal(...)`. A dict is saved by `modeldump`, so a loaded model solves the same way, and an equal dict keeps the factorization between solves. MAKRO with `refine_tol=1e-6` and `ljit=True`: one DREAM shock 6.8 → 1.5 min, all eleven standard shocks 45 → 11 min, same solutions within the convergence tolerance |
-| *next* | The refinement in `'pardiso'`, `'normal'` and `'mumps'` stops when the residual stops falling and returns the best solution seen; the accuracy warning follows `refine_tol` |
-| *next* | With `ljit=True` the numba compile progress bars follow `silent` and show only when the code is really compiled, not when it is loaded from the cache |
+| 2.95 | `factorizer=` takes options for `'normal'` and `'pardiso'`: `iparm` (PARDISO settings; `{1: 13}` is the faster factorization of oneMKL 2026, dropped with a note on an older MKL), `krylov=True` (GMRES preconditioned by the factorization) and `refine_tol` (accuracy of the linear solve, default 1e-11). Give them as a dict, `factorizer={'method': 'normal', 'iparm': {1: 13}, 'refine_tol': 1e-6}`, or as `modelfactorize.normal(...)`. A dict is saved by `modeldump`, so a loaded model solves the same way, and an equal dict keeps the factorization between solves. MAKRO with `refine_tol=1e-6` and `ljit=True`: one DREAM shock 6.8 → 1.5 min, all eleven standard shocks 45 → 11 min, same solutions within the convergence tolerance |
+| 2.95 | The refinement in `'pardiso'`, `'normal'` and `'mumps'` stops when the residual stops falling and returns the best solution seen; the accuracy warning follows `refine_tol` |
+| 2.95 | With `ljit=True` the numba compile progress bars follow `silent` and show only when the code is really compiled, not when it is loaded from the cache |
+| 2.97 | With `ljit=True` the generated jit file is loaded by its path, so another `modelsource` folder earlier on `sys.path` can't shadow the one in the working folder (`ModuleNotFoundError`) |
 
 ## Building and estimating models
 
@@ -124,7 +125,7 @@ This is a new way to write a model: describe it in a Markdown notebook cell, wit
 | `.af_df`, `.residuals_df` | Actual vs. fitted and residuals |
 | `.af_level_df` | Actual, fitted and residuals of the variable itself (`CON` when the left-hand side is `DLOG(CON)`, one-step fit), columns `CON__Actual`, `CON__Fitted`, `CON__Residuals` (2.94) |
 | `mm.actual_fitted()` | `af_level_df` of all estimated equations in one frame, columns `(CON, Actual)` ...; `level=False` gives the left-hand-side units; also for combined models (`Listmodels`, `mm1 + mm2`) (2.94) |
-| `Estimate_r_lm`, `Estimate_r_nls` | R as estimation engine (module `modelestimator_r`): `lm`, Newey-West (`hac`), 2SLS (`ivreg`), `nls` and `nlsLM`; `<estimator=r_lm>` / `<estimator=r_nls>` in a model. Runs R through `Rscript` or rpy2 and checks that R's residuals match ModelFlow's (*next*) |
+| `Estimate_r_lm`, `Estimate_r_nls` | R as estimation engine (module `modelestimator_r`): `lm`, Newey-West (`hac`), 2SLS (`ivreg`), `nls` and `nlsLM`; `<estimator=r_lm>` / `<estimator=r_nls>` in a model. Runs R through `Rscript` or rpy2 and checks that R's residuals match ModelFlow's (2.95) |
 | `EstimatorBackend` | Base class: a new estimator only needs `_fit` and `_render_summary_html` |
 | `EqContainer` | Combines estimated equations into one model with add factors |
 
@@ -200,6 +201,8 @@ This needed a number of changes and fixes, listed below.
 | 2.63 | Newton: derivatives of `log` and `exp` are computed symbolically |
 | 2.63 | Models with both implicit and normalized equations can be solved |
 | 2.63 | `model_cvx.mv_opt` can maximize as well as minimize |
+| 2.97 | Newton: symbolic derivatives for `max`, `min`, `abs`, `logit`, `logit_inverse`, `erf`, `normcdf` and `recode` (`recode(c,a,b)` gives `recode(c,da,db)`); before, one such function made all derivatives of the equation numerical, which was wrong close to the switch point of `recode`. A user function in `funks=` gets its derivative the same way, from a subclass of `modelnewton.Diff_function` named as the function |
+| 2.98 | `recode(condition, yes, no)` only evaluates the chosen branch: the code is generated as `((yes) if (condition) else (no))`, so `recode(x>0, log(x), 0)` works when x ≤ 0, also in the derivatives. A `recode` given in `funks=` is still called as a function |
 
 (changes-drawing)=
 ### Drawing and causality
@@ -232,6 +235,11 @@ This needed a number of changes and fixes, listed below.
 | 2.87 | `model.table(scenarios=...)`: tables for saved scenarios with one headline per scenario (or `scenario_layout='suffix'`) |
 | 2.88 | `model.explain` respects `start=` and `end=` |
 | 2.88 | `dekomp` growth tables show 3 decimals, so small shocks no longer show as 0.0% |
+| 2.97 | `dekomp_plot` and `dekomp_plot_per` with `rename=True` show the description for lagged variables too: `X(-1)` gets the description of `X` followed by (-1) |
+| 2.97 | A report's `pdf()` is shown inside Jupyter Notebook 7 (embedded in the page); a combined report returns its PDF too |
+| 2.97 | When LaTeX reports errors but still writes the PDF, the PDF is shown and the first errors from the log are printed; `model.text(...)` replaces `{key}` from `model.substitution` in the PDF as in the HTML |
+| 2.97 | Tables (`ibsstyle` and report tables) are readable in dark themes: the sticky headings use the theme background |
+| 2.98 | `model.reportdump(file)` saves the stored report definitions (`model.reports`) in a file of their own, `.rsim` by default (json, no numbers); `model.reportload(file)` loads them into another model with the same variable names. `names=` selects reports; `replace=False` keeps the model's own reports with the same name, `replace='all'` gives the model exactly the reports in the file |
 
 (changes-widgets)=
 ### Input widgets and apps
@@ -254,6 +262,7 @@ This needed a number of changes and fixes, listed below.
 | 2.93 | New module `modelode`: laws of motion written as `<ODE>` equations (or Euler steps) are turned into the equations of a one-step Runge-Kutta method (`euler`, `heun`, `midpoint`, `ralston`, `rk4` or your own Butcher tableau), solved by the ordinary solver with one row per time step |
 | 2.93 | `ode_makemodel`: ODE models as documented markdown models on top of `Makemodel`; `NO{list}` means all the other elements of a list |
 | 2.93 | N-body helpers: `nbody_template`, `nbody_makemodel`, `make_df`, `zero_momentum`, `energy`, `orbital_period` |
+| 2.96 | Implicit methods for stiff systems (experimental): `backward_euler`, `trapezoid`, `implicit_midpoint`, `radau3` or your own tableau, and auxiliaries that are simultaneous among themselves; each time step is then a simultaneous block, solved with `solver='newton_ng'` |
 
 (changes-files)=
 ### Model files and helpers
@@ -269,9 +278,10 @@ This needed a number of changes and fixes, listed below.
 | 2.93 | `modeldump` stores `straight`, and `modelload` uses it: a model made with `straight=True` loads without sorting and without the search for feedback variables; `modelload(..., straight=False)` overrides |
 | 2.93 | `modeldump(derivatives=True)` stores the symbolic derivatives in the `.pcim`/`.pcimz` file, so a later session skips the differentiation (2 minutes for a model with 20,000 equations) |
 | 2.93 | `modeldump(large=True)` no longer fails on a model that was never solved |
-| *next* | `modeldump(savebase=True)` stores the `basedf` instead of the `lastdf`, for instance the baseline after an experiment has been run; one dataframe, so the file stays small. `keep=True` adds the kept solutions as before |
-| *next* | `modeldump` leaves out solve options that can't be stored as JSON (a user function as `factorizer=`) with a printed note, instead of failing |
-| *next* | `modelgrabgdx` reads GDX files without a GAMS installation: by default it uses the GDX library of the PyPI package `gamspy-base` (`pip install "gamsapi[transfer]" gamspy-base`); `gams_dir=` still works |
+| 2.95 | `modeldump(savebase=True)` stores the `basedf` instead of the `lastdf`, for instance the baseline after an experiment has been run; one dataframe, so the file stays small. `keep=True` adds the kept solutions as before |
+| 2.95 | `modeldump` leaves out solve options that can't be stored as JSON (a user function as `factorizer=`) with a printed note, instead of failing |
+| 2.95 | `modelgrabgdx` reads GDX files without a GAMS installation: by default it uses the GDX library of the PyPI package `gamspy-base` (`pip install "gamsapi[transfer]" gamspy-base`); `gams_dir=` still works |
+| 2.98 | `modeldump(reports=False)` saves the model without the report definitions (default `True`, as before) |
 
 ## Onboarding
 
@@ -328,6 +338,8 @@ This needed a number of changes and fixes, listed below.
 | 2.93 | A solution with NaN or inf is no longer reported as converged, in the `_ng` solvers and in `sim`, `sim1d` and `base_sim`; the Gauss-Seidel solvers stop iterating and name the NaN variables |
 | 2.93 | The `_ng` solvers keep the iteration dump (`model.dumpdf`) when an equation raises, as `sim` does; `newton_fbmin_ng` names the failing period when the error comes in its first Jacobian |
 | 2.93 | `newtonstack_ng` no longer prints "Houston, we have a problem" or overwrites `.errdump` when a failed line-search step is backed off; the dump comes only if the solver gives up |
+| 2.98 | `ljit=True`: fixed an `UnboundLocalError` (importlib) when a jit file in `modelsource` was rewritten |
+| 2.98 | `newtonstack_ng` and `newtonstack_fbmin_ng` solve a single period again when the equations have no derivatives inside the span, for instance `Y = 0.6*Y(+1) + E` solved for the last period only, as the Monte Carlo surprise runs do (2.94–2.97 failed with `UFuncTypeError`) |
 
 ### Equations and parsing
 
@@ -353,7 +365,9 @@ This needed a number of changes and fixes, listed below.
 | 2.88 | `dekomp` works with `basedf=` / `altdf=` and follows a changed `smpl` |
 | 2.88 | `explain` uses the current attribution for "% Explained by" |
 | 2.93 | `model.draw`, `tracepre` and `tracedep` no longer fail with a graphviz syntax error when a variable description contains a double quote |
-| *next* | `rplot` with `model.plain_html = True` shows the charts as plain HTML again (2.87 had dropped it), so books and RISE show them |
+| 2.95 | `rplot` with `model.plain_html = True` shows the charts as plain HTML again (2.87 had dropped it), so books and RISE show them |
+| 2.96 | `plot` with `by_var=False` and no `scenarios=` shows the legend again |
+| 2.98 | A report made with `get_report` keeps its name, also after `set_scenarios` (it was called `Report_test`) |
 
 ### Other
 
@@ -363,6 +377,7 @@ This needed a number of changes and fixes, listed below.
 | 2.63 | `modelload` works for files with data but no model |
 | 2.63 | `var_description` and `cty` fixed in `modelgrabwf2` |
 | 2.71 | `mfcalc` rewritten for pandas 3 |
+| 2.96 | `Makemodel.tvalues` and `actual_fitted` leave out equations tagged `<DROP>`; before, a dropped alternative for the same variable replaced the equation in the model. The samples print as (2001, 2020) |
 
 ## Changed behaviour to watch for
 
@@ -378,3 +393,5 @@ Code written for the book may behave differently in these cases:
 | 2.88 | `model_Excel` is now `modelgrabexcel` (the old name warns) |
 | 2.89 | `newtonstack_ng` uses `split=1` by default; `split=0` gives the old behaviour (the solutions agree within the convergence tolerance) |
 | 2.93 | A run that ends with NaN or inf in the solution now reports non-convergence; before, it could be reported as converged |
+| 2.95 | `modelgrabgdx`: the default `gams_dir=None` uses the GDX library of `gamspy-base` instead of `C:/GAMS/47`; give `gams_dir=` to use a GAMS installation |
+| 2.98 | `recode(condition, yes, no)` evaluates only the chosen branch. The results are the same where both branches can be evaluated; an equation that failed because the other branch could not be evaluated now solves |
